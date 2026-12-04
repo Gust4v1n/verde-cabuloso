@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prumo · Gestão industrial</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #182e39;
+      background: #f4f6f5;
+      --navy: #152f39;
+      --green: #087365;
+      --border: #d5dfdd;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #e79d35;
+      outline-offset: 3px;
+    }
+    header {
+      background: var(--navy);
+      color: white;
+      padding: 15px max(5vw, calc((100vw - 1180px) / 2));
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px 44px;
+    }
+    .brand { font-size: 25px; font-weight: 800; letter-spacing: -.06em; }
+    .brand span { color: #7de0bc; }
+    nav, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav button {
+      border: 0;
+      padding: 9px 14px;
+      background: transparent;
+      color: #cee1de;
+      border-radius: 5px;
+    }
+    nav button[aria-current="page"] { background: #304e56; color: white; }
+    main { width: min(1180px, 90%); margin: 38px auto; }
+    h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.045em; margin: 0; }
+    h2 { font-size: 20px; margin: 0 0 18px; }
+    .heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .cards, .columns, .fields { display: grid; gap: 16px; }
+    .cards { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .columns { grid-template-columns: 1fr 1fr; margin-top: 20px; }
+    .card, .panel {
+      background: white;
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-width: 0;
+    }
+    .card { border-top: 4px solid var(--green); }
+    .card:nth-child(2) { border-top-color: #d59743; }
+    .card:nth-child(3) { border-top-color: #477ca6; }
+    .card:nth-child(4) { border-top-color: #8473a7; }
+    .card strong { display: block; margin-top: 10px; font-size: 31px; }
+    small, .muted { color: #50656b; }
+    .row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .line + .line { margin-top: 18px; }
+    progress { width: 100%; height: 12px; accent-color: var(--green); }
+    .panel + .panel, .fields + .actions { margin-top: 18px; }
+    .columns .panel { margin: 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    caption { text-align: left; font-weight: 700; margin-bottom: 12px; }
+    td, th { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: #53666b; font-weight: 600; }
+    td:first-child { font-weight: 600; }
+    .primary, .secondary {
+      padding: 9px 14px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .primary { color: white; background: var(--green); border: 1px solid var(--green); }
+    .secondary { color: var(--navy); background: white; border: 1px solid var(--border); }
+    .fields { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px;
+      border: 1px solid #aebfbd;
+      border-radius: 4px;
+      background: white;
+      color: inherit;
+    }
+    .notice { background: #e0f1eb; padding: 12px 16px; border-radius: 5px; }
+    .error { color: #972d24; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; }
+    dt { color: #50656b; }
+    dd { margin: 0; }
+    @media (max-width: 720px) {
+      header { gap: 10px; }
+      nav { width: 100%; }
+      nav button { padding: 8px; }
+      .columns { grid-template-columns: 1fr; }
+      main { width: 94%; margin-top: 24px; }
+      .card, .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.0/babel.min.js"></script>
+  <script type="text/babel">
+    const { useState } = React;
+    const storageKey = "prumo-industrial-v1";
+    const lines = ["Usinagem", "Montagem", "Acabamento"];
+    const pages = ["Dashboard", "Ordens de produção", "Registros de produção"];
+    const number = value => value.toLocaleString("pt-BR");
+    const dateLabel = iso => iso.split("-").reverse().join("/");
+    const orderCode = id => `OP-${String(id).padStart(4, "0")}`;
+
+    function localDate(offset = 0) {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      const pad = value => String(value).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function example() {
+      return {
+        orders: [
+          { id: 101, product: "Eixo de transmissão", line: lines[0], plan: 300, due: localDate(3) },
+          { id: 102, product: "Conjunto de válvulas", line: lines[1], plan: 180, due: localDate(5) },
+          { id: 103, product: "Suporte metálico", line: lines[2], plan: 240, due: localDate(7) }
+        ],
+        records: [
+          { id: 1, orderId: 101, qty: 90, date: localDate(-1) },
+          { id: 2, orderId: 102, qty: 60, date: localDate() }
+        ],
+        openingStock: 720,
+        sales: [
+          { id: "PED-210", qty: 80, delivered: true },
+          { id: "PED-211", qty: 40, delivered: true },
+          { id: "PED-212", qty: 100, delivered: false }
+        ]
+      };
+    }
+
+    function produced(data, orderId) {
+      return data.records.reduce((sum, record) =>
+        sum + (record.orderId === orderId ? record.qty : 0), 0);
+    }
+
+    function status(plan, done) {
+      if (done >= plan) return "Concluída";
+      return done > 0 ? "Em produção" : "Planejada";
+    }
+
+    function readData() {
+      const saved = localStorage.getItem(storageKey);
+      return saved ? JSON.parse(saved) : example();
+    }
+
+    function Dashboard({ data }) {
+      const total = data.records.reduce((sum, r) => sum + r.qty, 0);
+      const deliveries = data.sales.filter(s => s.delivered);
+      const shipped = deliveries.reduce((sum, s) => sum + s.qty, 0);
+      const cards = [
+        ["Estoque disponível", data.openingStock + total - shipped, "unidades em estoque"],
+        ["Pedidos em aberto", data.sales.length - deliveries.length, "aguardando entrega"],
+        ["Produção realizada", total, "unidades registradas"],
+        ["Entregas concluídas", deliveries.length, "pedidos entregues"]
+      ];
+      return <>
+        <div className="cards">{cards.map(([title, value, unit]) =>
+          <article className="card" key={title}>
+            {title}<strong>{number(value)}</strong><small>{unit}</small>
+          </article>
+        )}</div>
+        <div className="columns">
+          <section className="panel">
+            <h2>Produção por linha</h2>
+            {lines.map(line => {
+              const orders = data.orders.filter(o => o.line === line);
+              const plan = orders.reduce((sum, o) => sum + o.plan, 0);
+              const done = orders.reduce((sum, o) => sum + produced(data, o.id), 0);
+              return <div className="line" key={line}>
+                <div className="row">
+                  <b>{line}</b><small>{number(done)} de {number(plan)} un.</small>
+                </div>
+                <progress aria-label={line} value={done} max={plan || 1} />
+              </div>;
+            })}
+          </section>
+          <section className="panel">
+            <h2>Pedidos e entregas</h2>
+            <div className="table-wrap"><table>
+              <thead><tr><th>Pedido</th><th>Unidades</th><th>Situação</th></tr></thead>
+              <tbody>{data.sales.map(s => <tr key={s.id}>
+                <td>{s.id}</td><td>{number(s.qty)}</td>
+                <td>{s.delivered ? "Entregue" : "Em aberto"}</td>
+              </tr>)}</tbody>
+            </table></div>
+          </section>
+        </div>
+      </>;
+    }
+
+    function OrderForm({ order, data, commit, close }) {
+      const [error, setError] = useState("");
+      const done = order ? produced(data, order.id) : 0;
+
+      function save(event) {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const product = fields.get("product").trim();
+        const plan = Number(fields.get("plan"));
+        if (!product || !Number.isSafeInteger(plan) || plan < Math.max(1, done)) {
+          setError("Informe o produto e uma quantidade válida que cubra a produção registrada.");
+          return;
+        }
+        const updated = {
+          id: order?.id ?? Math.max(100, ...data.orders.map(o => o.id)) + 1,
+          product, plan, line: fields.get("line"), due: fields.get("due")
+        };
+        const orders = order
+          ? data.orders.map(o => o.id === order.id ? updated : o)
+          : [...data.orders, updated];
+        if (commit({ ...data, orders }, `${orderCode(updated.id)} salva.`)) close();
+      }
+
+      return <form className="panel" onSubmit={save}>
+        <h2>{order ? `Editar ${orderCode(order.id)}` : "Cadastrar ordem"}</h2>
+        <div className="fields">
+          <label>Produto<input name="product" required maxLength="100"
+            defaultValue={order?.product} /></label>
+          <label>Linha de produção<select name="line" defaultValue={order?.line ?? lines[0]}>
+            {lines.map(line => <option key={line}>{line}</option>)}
+          </select></label>
+          <label>Quantidade planejada<input type="number" name="plan" required
+            min={Math.max(1, done)} step="1" defaultValue={order?.plan} /></label>
+          <label>Data prevista<input type="date" name="due" required
+            defaultValue={order?.due ?? localDate()} /></label>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="actions">
+          <button className="primary">Salvar ordem</button>
+          <button type="button" className="secondary" onClick={close}>Cancelar</button>
+        </div>
+      </form>;
+    }
+
+    function History({ data, orderId }) {
+      const records = data.records.filter(r => orderId == null || r.orderId === orderId)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+      if (!records.length) return <p>Nenhum registro para esta seleção.</p>;
+      return <div className="table-wrap"><table>
+        <thead><tr><th>Data</th><th>Ordem</th><th>Produto</th><th>Produzido</th></tr></thead>
+        <tbody>{records.map(r => <tr key={r.id}>
+          <td>{dateLabel(r.date)}</td><td>{orderCode(r.orderId)}</td>
+          <td>{data.orders.find(o => o.id === r.orderId)?.product}</td>
+          <td>{number(r.qty)} un.</td>
+        </tr>)}</tbody>
+      </table></div>;
+    }
+
+    function Orders({ data, commit }) {
+      const [mode, setMode] = useState("list");
+      const [selected, select] = useState(null);
+      const [search, setSearch] = useState("");
+      const order = data.orders.find(o => o.id === selected);
+      const close = () => setMode("list");
+      const term = search.trim().toLocaleLowerCase("pt-BR");
+      const visible = data.orders.filter(o =>
+        `${orderCode(o.id)} ${o.product} ${o.line}`.toLocaleLowerCase("pt-BR").includes(term));
+      if (mode === "edit" || mode === "new") {
+        return <OrderForm order={mode === "edit" ? order : null} data={data}
+          commit={commit} close={close} />;
+      }
+      if (mode === "detail" && order) {
+        const done = produced(data, order.id);
+        return <section className="panel">
+          <h2>{orderCode(order.id)} · {order.product}</h2>
+          <dl>
+            <dt>Linha</dt><dd>{order.line}</dd>
+            <dt>Data prevista</dt><dd>{dateLabel(order.due)}</dd>
+            <dt>Planejado</dt><dd>{number(order.plan)} un.</dd>
+            <dt>Realizado</dt><dd>{number(done)} un.</dd>
+            <dt>Saldo a produzir</dt><dd>{number(order.plan - done)} un.</dd>
+            <dt>Situação</dt><dd>{status(order.plan, done)}</dd>
+          </dl>
+          <h2>Histórico da ordem</h2><History data={data} orderId={order.id} />
+          <p className="actions">
+            <button className="primary" onClick={() => setMode("edit")}>Editar ordem</button>
+            <button className="secondary" onClick={close}>Voltar à lista</button>
+          </p>
+        </section>;
+      }
+      return <section className="panel">
+        <div className="heading">
+          <label>Buscar ordem<input value={search} placeholder="Código, produto ou linha"
+            onChange={e => setSearch(e.target.value)} /></label>
+          <button className="primary" onClick={() => setMode("new")}>Cadastrar ordem</button>
+        </div>
+        {visible.length ? <div className="table-wrap"><table>
+          <thead><tr>{["Ordem", "Produto", "Linha", "Planejado", "Data prevista", "Situação", "Ações"]
+            .map(title => <th key={title}>{title}</th>)}</tr></thead>
+          <tbody>{visible.map(o => <tr key={o.id}>
+            <td>{orderCode(o.id)}</td><td>{o.product}</td><td>{o.line}</td>
+            <td>{number(o.plan)}</td><td>{dateLabel(o.due)}</td>
+            <td>{status(o.plan, produced(data, o.id))}</td>
+            <td><div className="actions">
+              <button className="secondary" onClick={() => {
+                select(o.id); setMode("detail");
+              }}>Ver</button>
+              <button className="secondary" onClick={() => {
+                select(o.id); setMode("edit");
+              }}>Editar</button>
+            </div></td>
+          </tr>)}</tbody>
+        </table></div> : <p>Nenhuma ordem encontrada.</p>}
+      </section>;
+    }
+
+    function Records({ data, commit }) {
+      const [selected, select] = useState("");
+      const [filter, setFilter] = useState("");
+      const [error, setError] = useState("");
+      const open = data.orders.filter(o => produced(data, o.id) < o.plan);
+      const order = open.find(o => String(o.id) === selected);
+      const remaining = order ? order.plan - produced(data, order.id) : 0;
+
+      function save(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        const qty = Number(fields.get("qty"));
+        if (!order || !Number.isSafeInteger(qty) || qty < 1 || qty > remaining) {
+          setError("Escolha uma ordem e informe uma quantidade entre 1 e o saldo disponível.");
+          return;
+        }
+        const record = {
+          id: Math.max(0, ...data.records.map(r => r.id)) + 1,
+          orderId: order.id, qty, date: fields.get("date")
+        };
+        if (commit({ ...data, records: [...data.records, record] },
+          `${number(qty)} un. registradas na ${orderCode(order.id)}.`)) {
+          form.reset();
+          select("");
+          setFilter(String(order.id));
+          setError("");
+        }
+      }
+      return <>
+        <section className="panel">
+          <h2>Registrar produção</h2>
+          {open.length ? <form onSubmit={save}>
+            <div className="fields">
+              <label>Ordem de produção<select required value={selected}
+                onChange={e => select(e.target.value)}>
+                <option value="">Selecione uma ordem</option>
+                {open.map(o => <option key={o.id} value={o.id}>
+                  {orderCode(o.id)} · {o.product}
+                </option>)}
+              </select></label>
+              <label>Quantidade realizada<input name="qty" type="number" required
+                min="1" max={remaining || undefined} step="1" /></label>
+              <label>Data da produção<input name="date" type="date" required
+                defaultValue={localDate()} max={localDate()} /></label>
+            </div>
+            {order && <p>{order.line} · Saldo a produzir: <b>{number(remaining)} un.</b></p>}
+            {error && <p className="error" role="alert">{error}</p>}
+            <div className="actions"><button className="primary">Registrar quantidade</button></div>
+          </form> : <p>Todas as ordens estão concluídas.</p>}
+        </section>
+        <section className="panel">
+          <div className="heading">
+            <h2>Histórico de produção</h2>
+            <label>Filtrar por ordem<select value={filter} onChange={e => setFilter(e.target.value)}>
+              <option value="">Todas as ordens</option>
+              {data.orders.map(o => <option key={o.id} value={o.id}>
+                {orderCode(o.id)} · {o.product}
+              </option>)}
+            </select></label>
+          </div>
+          <History data={data} orderId={filter ? Number(filter) : null} />
+        </section>
+      </>;
+    }
+
+    function App() {
+      const [data, setData] = useState(readData);
+      const [page, setPage] = useState(pages[0]);
+      const [message, setMessage] = useState("");
+
+      function commit(next, confirmation) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(next));
+          setData(next);
+          setMessage(confirmation);
+          return true;
+        } catch {
+          setMessage("O navegador bloqueou o salvamento. Verifique o armazenamento e tente novamente.");
+          return false;
+        }
+      }
+
+      return <>
+        <header>
+          <div className="brand"><span>▰</span> Prumo</div>
+          <nav aria-label="Navegação principal">{pages.map(name =>
+            <button key={name} aria-current={page === name ? "page" : undefined}
+              onClick={() => { setPage(name); setMessage(""); }}>{name}</button>
+          )}</nav>
+        </header>
+        <main>
+          <div className="heading">
+            <h1>{page}</h1>
+            <small>Ambiente demonstrativo · {dateLabel(localDate())}</small>
+          </div>
+          {message && <p className="notice" role="status">{message}</p>}
+          {page === pages[0] && <Dashboard data={data} />}
+          {page === pages[1] && <Orders data={data} commit={commit} />}
+          {page === pages[2] && <Records data={data} commit={commit} />}
+        </main>
+      </>;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
